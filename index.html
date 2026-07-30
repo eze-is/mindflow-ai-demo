@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MindFlow AI</title>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+:root{
+  --bg:#f7f8fa;--sf:#fff;--sf2:#fafbfc;
+  --tx:#1a1a1a;--tx2:#5c6370;--txm:#9ca3af;
+  --bd:#e5e7eb;--bdl:#f3f4f6;
+  --pr:#2563eb;--prl:#eff6ff;--prh:#1d4ed8;
+  --ok:#10b981;--okl:#ecfdf5;--warn:#f59e0b;--err:#ef4444;--errl:#fef2f2;
+  --r-sm:8px;--r:12px;--r-lg:16px;--r-xl:20px;--r-pill:9999px;
+  --sh-s:0 1px 2px rgba(0,0,0,.04);
+  --sh:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.03);
+  --sh-m:0 4px 6px -1px rgba(0,0,0,.06),0 2px 4px -2px rgba(0,0,0,.04);
+  --sh-l:0 10px 25px -3px rgba(0,0,0,.08),0 4px 6px -4px rgba(0,0,0,.04);
+  --font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+  --ease:cubic-bezier(.4,0,.2,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;font-family:var(--font);background:var(--bg);color:var(--tx);font-size:14px;-webkit-font-smoothing:antialiased}
+.app{display:flex;height:100vh}
+
+/* ===== CHAT PANEL ===== */
+.chat-panel{width:400px;min-width:400px;background:var(--sf);border-right:1px solid var(--bd);display:flex;flex-direction:column;z-index:10}
+.chat-hd{padding:14px 20px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px;min-height:56px;background:var(--sf)}
+.chat-back{background:none;border:none;cursor:pointer;padding:6px 10px;border-radius:var(--r-sm);color:var(--pr);font-size:13px;font-weight:500;display:none;align-items:center;gap:6px;font-family:var(--font);transition:all .15s}
+.chat-back:hover{background:var(--prl)}
+.chat-back.vis{display:flex}
+.chat-logo{width:28px;height:28px;border-radius:var(--r-sm);background:var(--tx);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.chat-logo svg{width:15px;height:15px;color:#fff}
+.chat-title{font-size:14px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.chat-badge{font-size:11px;padding:3px 10px;border-radius:var(--r-pill);font-weight:500;display:none;letter-spacing:.01em}
+.chat-badge.vis{display:inline-flex;align-items:center;gap:4px}
+
+.chat-msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:20px;scroll-behavior:smooth}
+.chat-msgs::-webkit-scrollbar{width:5px}
+.chat-msgs::-webkit-scrollbar-track{background:transparent}
+.chat-msgs::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px}
+.chat-msgs::-webkit-scrollbar-thumb:hover{background:var(--txm)}
+
+/* Messages */
+.msg{display:flex;gap:10px;max-width:90%;animation:msgIn .35s ease-out}
+.msg.u{align-self:flex-end;flex-direction:row-reverse}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.msg-av{width:32px;height:32px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.msg.ai .msg-av{background:var(--bdl);color:var(--tx2)}
+.msg.ai .msg-av svg{width:18px;height:18px}
+.msg.u .msg-av{background:var(--tx);color:#fff;font-size:12px;font-weight:600}
+.msg-b{padding:10px 14px;border-radius:var(--r-lg);line-height:1.65;font-size:13.5px;word-wrap:break-word;letter-spacing:.005em}
+.msg.ai .msg-b{background:var(--sf2);border:1px solid var(--bdl);border-top-left-radius:4px;color:var(--tx)}
+.msg.u .msg-b{background:var(--pr);color:#fff;border-top-right-radius:4px;box-shadow:0 1px 3px rgba(37,99,235,.2)}
+
+/* Typing */
+.typing{display:flex;gap:5px;padding:14px 18px;align-items:center}
+.typing span{width:6px;height:6px;border-radius:50%;background:var(--txm);animation:tp 1.4s infinite ease-in-out}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes tp{0%,60%,100%{transform:translateY(0);opacity:.3}30%{transform:translateY(-6px);opacity:1}}
+
+/* Chat Input */
+.chat-in{padding:16px 20px;border-top:1px solid var(--bd);background:var(--sf)}
+.chat-in-w{display:flex;align-items:center;gap:8px;background:var(--sf2);border:1.5px solid var(--bd);border-radius:var(--r);padding:6px 6px 6px 16px;transition:all .2s}
+.chat-in-w:focus-within{border-color:var(--pr);box-shadow:0 0 0 3px rgba(37,99,235,.08)}
+.chat-in-f{flex:1;border:none;outline:none;background:none;padding:6px 0;font-size:14px;font-family:var(--font);color:var(--tx);letter-spacing:.005em}
+.chat-in-f::placeholder{color:var(--txm)}
+.chat-send{width:32px;height:32px;border-radius:var(--r-sm);border:none;background:var(--pr);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.chat-send:hover{background:var(--prh);transform:scale(1.05)}
+.chat-send:active{transform:scale(.95)}
+.chat-send:disabled{background:var(--bd);cursor:not-allowed;transform:none}
+.chat-send svg{width:15px;height:15px}
+.chat-hint{font-size:11px;color:var(--txm);margin-top:8px;text-align:center;letter-spacing:.02em}
+
+/* ===== CANVAS ===== */
+.canvas-area{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+.canvas-ct{width:100%;height:100%;position:relative;overflow:hidden;cursor:grab}
+.canvas-ct.panning{cursor:grabbing}
+.canvas-ct.selecting{cursor:crosshair}
+.canvas-w{position:absolute;width:3000px;height:2200px;transform-origin:0 0;will-change:transform}
+.canvas-bg{position:absolute;inset:0;pointer-events:none;
+  background-image:
+    radial-gradient(circle,rgba(148,163,184,.25) .8px,transparent .8px),
+    radial-gradient(circle,rgba(148,163,184,.12) .5px,transparent .5px);
+  background-size:32px 32px,16px 16px;
+  background-position:0 0,8px 8px}
+.canvas-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+
+/* ===== NODES ===== */
+.node{position:absolute;padding:8px 16px;border-radius:var(--r);font-size:13px;cursor:pointer;white-space:nowrap;z-index:2;transform:translate(-50%,-50%) scale(0);opacity:0;transition:transform .5s cubic-bezier(.34,1.56,.64,1),opacity .3s,box-shadow .2s,border-color .2s,filter .2s;user-select:none;line-height:1.5;border:1.5px solid transparent;font-weight:500;letter-spacing:.005em}
+.node.vis{transform:translate(-50%,-50%) scale(1);opacity:1}
+.node:hover{z-index:3;filter:brightness(1.02)}
+.node.vis:hover{transform:translate(-50%,-50%) scale(1.05)}
+.node.sel{border-color:var(--pr)!important;box-shadow:0 0 0 3px rgba(37,99,235,.12),var(--sh-m);z-index:4}
+
+/* Root */
+.node.root{font-size:16px;font-weight:700;padding:16px 32px;border-radius:var(--r-xl);background:var(--tx);color:#fff;border:none;letter-spacing:-.02em;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.node.root.vis:hover{transform:translate(-50%,-50%) scale(1.06);box-shadow:0 4px 12px rgba(0,0,0,.16)}
+
+/* Branch */
+.node.br{font-weight:600;font-size:14px;padding:10px 22px;border-radius:var(--r);border-width:1.5px;box-shadow:var(--sh-s)}
+.node.br.vis:hover{box-shadow:var(--sh-m)}
+
+/* Sub-branch */
+.node.sb{background:var(--sf);font-weight:500;font-size:13px;padding:8px 16px;border:1.5px solid var(--bd);box-shadow:var(--sh-s);border-radius:var(--r)}
+.node.sb.vis:hover{box-shadow:var(--sh);border-color:var(--txm)}
+
+/* Leaf */
+.node.lf{background:var(--sf2);font-size:12px;font-weight:400;padding:6px 12px;border:1px solid var(--bdl);color:var(--tx2);border-radius:var(--r-sm);box-shadow:none}
+.node.lf.vis:hover{box-shadow:var(--sh-s);border-color:var(--bd);color:var(--tx)}
+
+/* Active / Sub-chat indicators */
+.node.act{border-color:var(--pr)!important;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.node.act::after{content:'';position:absolute;bottom:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--pr);border:2.5px solid var(--sf);box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.node.sci{border-color:var(--ok)!important;box-shadow:0 0 0 3px rgba(16,185,129,.15)}
+.node.sci::after{content:'';position:absolute;bottom:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--ok);border:2.5px solid var(--sf);box-shadow:0 0 0 2px rgba(16,185,129,.2)}
+
+/* Selection rect */
+.sel-rect{position:absolute;border:2px solid var(--pr);background:rgba(37,99,235,.05);pointer-events:none;display:none;z-index:100;border-radius:6px}
+
+/* ===== BATCH TOOLBAR ===== */
+.batch{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:6px 8px 6px 14px;display:none;align-items:center;gap:8px;box-shadow:var(--sh-l);z-index:50;animation:tbIn .25s ease-out}
+.batch.vis{display:flex}
+@keyframes tbIn{from{opacity:0;transform:translateX(-50%) translateY(-8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.batch-cnt{font-size:13px;color:var(--tx2);font-weight:500;padding-right:10px;border-right:1px solid var(--bd);white-space:nowrap;display:flex;align-items:center;gap:6px}
+.batch-cnt .lucide{width:14px;height:14px;color:var(--pr)}
+.batch-acts{display:flex;gap:3px}
+.batch-btn{padding:6px 14px;border-radius:var(--r-sm);border:1px solid var(--bd);background:var(--sf);cursor:pointer;font-size:12px;font-weight:500;font-family:var(--font);color:var(--tx);transition:all .15s;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.batch-btn .lucide{width:13px;height:13px}
+.batch-btn:hover{background:var(--prl);border-color:var(--pr);color:var(--pr)}
+.batch-btn.dng:hover{background:var(--errl);border-color:var(--err);color:var(--err)}
+.batch-x{background:none;border:none;cursor:pointer;padding:4px;color:var(--txm);margin-left:2px;border-radius:4px;transition:all .15s;display:flex}
+.batch-x:hover{color:var(--tx);background:var(--bdl)}
+
+/* ===== CANVAS TOOLBAR ===== */
+.canvas-bar{position:absolute;top:16px;right:16px;display:flex;gap:2px;z-index:20;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:4px;box-shadow:var(--sh)}
+.cb{width:34px;height:34px;border-radius:var(--r-sm);border:none;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--tx2);transition:all .15s}
+.cb:hover{background:var(--bdl);color:var(--tx)}
+.cb:active{background:var(--bd)}
+.cb svg,.cb .lucide{width:16px;height:16px}
+.cb-div{width:1px;height:20px;background:var(--bd);margin:7px 2px}
+
+/* ===== DEMO BUTTON ===== */
+.demo-btn{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);padding:12px 28px;border-radius:var(--r-pill);border:none;background:var(--pr);color:#fff;cursor:pointer;font-size:14px;font-weight:600;font-family:var(--font);box-shadow:0 2px 8px rgba(37,99,235,.2);transition:all .25s;z-index:20;display:flex;align-items:center;gap:10px;letter-spacing:.005em}
+.demo-btn:hover{box-shadow:0 4px 16px rgba(37,99,235,.25);transform:translateX(-50%) translateY(-2px)}
+.demo-btn:active{transform:translateX(-50%) translateY(0);box-shadow:0 1px 4px rgba(37,99,235,.2)}
+.demo-btn.hide{display:none}
+.demo-btn svg,.demo-btn .lucide{width:18px;height:18px}
+
+/* ===== EMPTY STATE ===== */
+.empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:1;transition:opacity .4s}
+.empty.hide{opacity:0;pointer-events:none}
+.empty-icon{width:64px;height:64px;margin:0 auto 16px;border-radius:var(--r-xl);background:var(--bdl);display:flex;align-items:center;justify-content:center}
+.empty-icon .lucide{width:28px;height:28px;color:var(--tx2)}
+.empty h2{font-size:20px;font-weight:700;color:var(--tx);margin-bottom:6px;letter-spacing:-.02em}
+.empty p{font-size:14px;color:var(--txm);line-height:1.6}
+
+/* ===== TOAST ===== */
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--tx);color:#fff;padding:12px 24px;border-radius:var(--r);font-size:13px;font-weight:500;z-index:1000;transition:transform .3s ease-out;box-shadow:var(--sh-l);white-space:nowrap;letter-spacing:.01em}
+.toast.vis{transform:translateX(-50%) translateY(0)}
+
+/* ===== HINT ===== */
+.hint{position:absolute;bottom:80px;left:50%;transform:translateX(-50%);background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:10px 18px;font-size:13px;color:var(--tx2);box-shadow:var(--sh-m);z-index:20;display:none;align-items:center;gap:8px;white-space:nowrap;animation:hIn .3s ease-out;font-weight:500}
+.hint.vis{display:flex}
+.hint .lucide{width:16px;height:16px;color:var(--pr);flex-shrink:0}
+@keyframes hIn{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* ===== ANIMATIONS ===== */
+@keyframes connDraw{to{stroke-dashoffset:0}}
+@keyframes rootPulse{0%{box-shadow:0 4px 16px rgba(0,0,0,.15),0 0 0 0 rgba(0,0,0,.15)}70%{box-shadow:0 4px 16px rgba(0,0,0,.15),0 0 0 24px rgba(0,0,0,0)}100%{box-shadow:0 4px 16px rgba(0,0,0,.15),0 0 0 0 rgba(0,0,0,0)}}
+.node.root.vis{animation:rootPulse 1s ease-out}
+@keyframes nodeGlow{0%,100%{opacity:.6}50%{opacity:1}}
+</style>
+</head>
+<body>
+<div class="app" data-component="app-root">
+  <nav class="chat-panel" data-component="chat-panel" aria-label="对话面板">
+    <header class="chat-hd">
+      <button class="chat-back" id="backBtn" onclick="goMain()">
+        <i data-lucide="arrow-left"></i>
+        返回
+      </button>
+      <div class="chat-logo"><i data-lucide="network"></i></div>
+      <span class="chat-title" id="chatTitle">MindFlow AI</span>
+      <span class="chat-badge" id="chatBadge"></span>
+    </header>
+    <div class="chat-msgs" id="chatMsgs" role="log" aria-live="polite"></div>
+    <footer class="chat-in">
+      <div class="chat-in-w">
+        <input class="chat-in-f" id="chatIn" placeholder="描述你想探索的主题..." aria-label="对话输入框" onkeydown="if(event.key==='Enter')sendMsg()">
+        <button class="chat-send" id="sendBtn" onclick="sendMsg()" aria-label="发送消息">
+          <i data-lucide="arrow-up"></i>
+        </button>
+      </div>
+      <div class="chat-hint">Enter 发送 · Shift+点击多选节点 · 双击节点进入子对话</div>
+    </footer>
+  </nav>
+  <main class="canvas-area" data-component="mindmap-canvas" aria-label="思维导图画布">
+    <div class="canvas-ct" id="canvasCt">
+      <div class="canvas-w" id="canvasW">
+        <div class="canvas-bg"></div>
+        <svg class="canvas-svg" id="svgLayer">
+          <defs>
+            <linearGradient id="grad-0" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#93c5fd"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+            <linearGradient id="grad-1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="100%" stop-color="#10b981"/></linearGradient>
+            <linearGradient id="grad-2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient>
+            <linearGradient id="grad-3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#06b6d4"/></linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="sel-rect" id="selRect"></div>
+    </div>
+    <div class="canvas-bar" data-component="canvas-toolbar">
+      <button class="cb" onclick="zoomBy(.15)" title="放大" aria-label="放大"><i data-lucide="zoom-in"></i></button>
+      <button class="cb" onclick="zoomBy(-.15)" title="缩小" aria-label="缩小"><i data-lucide="zoom-out"></i></button>
+      <div class="cb-div"></div>
+      <button class="cb" onclick="fitView()" title="适应画面" aria-label="适应画面"><i data-lucide="maximize-2"></i></button>
+    </div>
+    <div class="empty" id="emptyHint">
+      <div class="empty-icon"><i data-lucide="network"></i></div>
+      <h2>开始你的思维探索</h2>
+      <p>在左侧对话框输入主题，或点击下方按钮体验完整演示</p>
+    </div>
+    <button class="demo-btn" id="demoBtn" onclick="runDemo()">
+      <i data-lucide="play"></i>
+      体验演示：规划 AI 产品营销方案
+    </button>
+    <div class="batch" id="batchBar" data-component="batch-toolbar">
+      <span class="batch-cnt"><i data-lucide="layers"></i><span id="batchCnt">已选 0 个节点</span></span>
+      <div class="batch-acts">
+        <button class="batch-btn" onclick="batchOp('merge')"><i data-lucide="merge"></i>合并</button>
+        <button class="batch-btn" onclick="batchOp('split')"><i data-lucide="git-branch"></i>拆分</button>
+        <button class="batch-btn" onclick="batchOp('restructure')"><i data-lucide="shuffle"></i>重构</button>
+        <button class="batch-btn dng" onclick="batchOp('delete')"><i data-lucide="trash-2"></i>删除</button>
+      </div>
+      <button class="batch-x" onclick="clearSel()" aria-label="取消选择"><i data-lucide="x"></i></button>
+    </div>
+    <div class="hint" id="hint"><i data-lucide="mouse-pointer-click"></i><span id="hintTxt"></span></div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// Init Lucide icons
+lucide.createIcons();
+
+// Branch color system
+const COLORS=[
+  {bg:'#dbeafe',bd:'#93c5fd',tx:'#1e40af',ln:'#bfdbfe',solid:'#3b82f6'},
+  {bg:'#d1fae5',bd:'#6ee7b7',tx:'#065f46',ln:'#a7f3d0',solid:'#10b981'},
+  {bg:'#fef3c7',bd:'#fcd34d',tx:'#92400e',ln:'#fde68a',solid:'#f59e0b'},
+  {bg:'#cffafe',bd:'#67e8f9',tx:'#155e75',ln:'#a5f3fc',solid:'#06b6d4'}
+];
+const CX=1500,CY=1100;
+
+const S={nodes:[],conns:[],mode:'main',activeId:null,selected:new Set(),demoDone:false,running:false,zoom:1,panX:0,panY:0,panning:false,panStart:{x:0,y:0},selecting:false,selStart:{x:0,y:0},subChats:{},idC:100,_lastClickId:null,_clickTimer:null};
+
+function makeData(){
+  return{
+    nodes:[
+      {id:'root',text:'AI 产品营销方案',depth:0,branch:-1},
+      {id:'b1',text:'目标市场',depth:1,branch:0},{id:'b2',text:'产品定位',depth:1,branch:1},{id:'b3',text:'营销策略',depth:1,branch:2},{id:'b4',text:'效果评估',depth:1,branch:3},
+      {id:'s1a',text:'企业客户',depth:2,branch:0,parent:'b1'},{id:'s1b',text:'开发者社区',depth:2,branch:0,parent:'b1'},{id:'s1c',text:'C端用户',depth:2,branch:0,parent:'b1'},
+      {id:'s2a',text:'效率工具',depth:2,branch:1,parent:'b2'},{id:'s2b',text:'智能助手',depth:2,branch:1,parent:'b2'},{id:'s2c',text:'生态整合',depth:2,branch:1,parent:'b2'},
+      {id:'s3a',text:'内容营销',depth:2,branch:2,parent:'b3'},{id:'s3b',text:'社区运营',depth:2,branch:2,parent:'b3'},{id:'s3c',text:'KOL 合作',depth:2,branch:2,parent:'b3'},
+      {id:'s4a',text:'用户增长',depth:2,branch:3,parent:'b4'},{id:'s4b',text:'留存分析',depth:2,branch:3,parent:'b4'},
+      {id:'l1a1',text:'大型企业定制',depth:3,branch:0,parent:'s1a'},{id:'l1a2',text:'中小企业 SaaS',depth:3,branch:0,parent:'s1a'},
+      {id:'l1b1',text:'技术博客 & 开源',depth:3,branch:0,parent:'s1b'},{id:'l1b2',text:'开发者大会',depth:3,branch:0,parent:'s1b'},
+      {id:'l1c1',text:'社交媒体推广',depth:3,branch:0,parent:'s1c'},
+      {id:'l2a1',text:'自动化工作流',depth:3,branch:1,parent:'s2a'},{id:'l2b1',text:'AI 对话交互',depth:3,branch:1,parent:'s2b'},{id:'l2c1',text:'API 开放平台',depth:3,branch:1,parent:'s2c'},
+      {id:'l3a1',text:'白皮书 & 案例',depth:3,branch:2,parent:'s3a'},{id:'l3b1',text:'线上研讨会',depth:3,branch:2,parent:'s3b'},{id:'l3c1',text:'行业意见领袖',depth:3,branch:2,parent:'s3c'},
+      {id:'l4a1',text:'DAU/MAU 追踪',depth:3,branch:3,parent:'s4a'},{id:'l4b1',text:'NPS 满意度',depth:3,branch:3,parent:'s4b'}
+    ],
+    conns:[
+      {f:'root',t:'b1'},{f:'root',t:'b2'},{f:'root',t:'b3'},{f:'root',t:'b4'},
+      {f:'b1',t:'s1a'},{f:'b1',t:'s1b'},{f:'b1',t:'s1c'},{f:'b2',t:'s2a'},{f:'b2',t:'s2b'},{f:'b2',t:'s2c'},
+      {f:'b3',t:'s3a'},{f:'b3',t:'s3b'},{f:'b3',t:'s3c'},{f:'b4',t:'s4a'},{f:'b4',t:'s4b'},
+      {f:'s1a',t:'l1a1'},{f:'s1a',t:'l1a2'},{f:'s1b',t:'l1b1'},{f:'s1b',t:'l1b2'},{f:'s1c',t:'l1c1'},
+      {f:'s2a',t:'l2a1'},{f:'s2b',t:'l2b1'},{f:'s2c',t:'l2c1'},
+      {f:'s3a',t:'l3a1'},{f:'s3b',t:'l3b1'},{f:'s3c',t:'l3c1'},
+      {f:'s4a',t:'l4a1'},{f:'s4b',t:'l4b1'}
+    ]
+  };
+}
+
+function calcLayout(nodes){
+  const r=nodes.find(n=>n.depth===0);if(r){r.x=CX;r.y=CY;}
+  const brs=nodes.filter(n=>n.depth===1);
+  const angs=[-Math.PI/4,Math.PI/4,3*Math.PI/4,-3*Math.PI/4];
+  const R1=280,R2=210,R3=145;
+  brs.forEach((b,i)=>{b.x=CX+Math.cos(angs[i])*R1;b.y=CY+Math.sin(angs[i])*R1;b._a=angs[i];});
+  nodes.filter(n=>n.depth===2).forEach(n=>{
+    const p=nodes.find(q=>q.id===n.parent);if(!p)return;
+    const sibs=nodes.filter(q=>q.depth===2&&q.parent===n.parent);
+    const idx=sibs.indexOf(n),cnt=sibs.length,spread=Math.PI/5;
+    const a=(p._a||0)+(idx-(cnt-1)/2)*(cnt>1?spread/(cnt-1):0);
+    n.x=p.x+Math.cos(a)*R2;n.y=p.y+Math.sin(a)*R2;n._a=a;
+  });
+  nodes.filter(n=>n.depth===3).forEach(n=>{
+    const p=nodes.find(q=>q.id===n.parent);if(!p)return;
+    const sibs=nodes.filter(q=>q.depth===3&&q.parent===n.parent);
+    const idx=sibs.indexOf(n),cnt=sibs.length,spread=Math.PI/6;
+    const a=(p._a||0)+(idx-(cnt-1)/2)*(cnt>1?spread/(cnt-1):0);
+    n.x=p.x+Math.cos(a)*R3;n.y=p.y+Math.sin(a)*R3;n._a=a;
+  });
+}
+
+const $=id=>document.getElementById(id);
+const W=$('canvasW'),SVG=$('svgLayer');
+
+function nClass(n){return n.depth===0?'root':n.depth===1?'br':n.depth===2?'sb':'lf';}
+
+function renderNode(n){
+  let el=document.getElementById('n-'+n.id);
+  if(!el){
+    el=document.createElement('div');
+    el.id='n-'+n.id;el.className='node '+nClass(n);el.dataset.nid=n.id;
+    el.addEventListener('click',e=>{e.stopPropagation();clickNode(n.id);});
+    el.addEventListener('dblclick',e=>{e.stopPropagation();dblClick(n.id);});
+    W.appendChild(el);
+  }
+  el.style.left=n.x+'px';el.style.top=n.y+'px';
+  if(n.depth===0){
+    el.style.background='var(--tx)';el.style.color='#fff';
+  }else if(n.depth===1){
+    const c=COLORS[n.branch%4];
+    el.style.background=c.bg;el.style.borderColor=c.bd;el.style.color=c.tx;
+  }
+  el.textContent=n.text;
+  return el;
+}
+
+function connPath(a,b){
+  const dx=b.x-a.x,dy=b.y-a.y;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  const tension=Math.min(dist*0.4,120);
+  const angle=Math.atan2(dy,dx);
+  const cx1=a.x+Math.cos(angle)*tension;
+  const cy1=a.y+Math.sin(angle)*tension*0.3;
+  const cx2=b.x-Math.cos(angle)*tension;
+  const cy2=b.y-Math.sin(angle)*tension*0.3;
+  return`M${a.x},${a.y} C${cx1},${cy1} ${cx2},${cy2} ${b.x},${b.y}`;
+}
+
+function renderConn(c,anim){
+  const a=S.nodes.find(n=>n.id===c.f),b=S.nodes.find(n=>n.id===c.t);
+  if(!a||!b)return;
+  let p=document.getElementById('c-'+c.f+'-'+c.t);
+  if(!p){
+    p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.id='c-'+c.f+'-'+c.t;p.setAttribute('fill','none');p.setAttribute('stroke-linecap','round');
+    SVG.appendChild(p);
+  }
+  p.setAttribute('d',connPath(a,b));
+  const branchIdx=b.branch>=0?b.branch%4:0;
+  const strokeW=a.depth===0?2.5:a.depth===1?2:1.5;
+  p.setAttribute('stroke-width',strokeW);
+  p.setAttribute('stroke',COLORS[branchIdx].ln);
+  p.setAttribute('opacity','0.8');
+  if(anim){
+    const len=p.getTotalLength();
+    p.style.strokeDasharray=len;p.style.strokeDashoffset=len;
+    p.style.animation='none';p.offsetHeight;
+    p.style.animation='connDraw .6s ease-out forwards';
+  }else{p.style.strokeDasharray='none';p.style.strokeDashoffset='0';p.style.animation='none';}
+}
+
+function renderAll(){S.nodes.forEach(n=>renderNode(n));S.conns.forEach(c=>renderConn(c,false));}
+
+// ========== CANVAS TRANSFORM ==========
+function applyTransform(){W.style.transform=`translate(${S.panX}px,${S.panY}px) scale(${S.zoom})`;}
+function zoomBy(d){S.zoom=Math.max(.3,Math.min(2,S.zoom+d));applyTransform();}
+function fitView(){
+  if(!S.nodes.length)return;
+  const ct=$('canvasCt'),cw=ct.clientWidth,ch=ct.clientHeight;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  S.nodes.forEach(n=>{minX=Math.min(minX,n.x-100);minY=Math.min(minY,n.y-40);maxX=Math.max(maxX,n.x+100);maxY=Math.max(maxY,n.y+40);});
+  const bw=maxX-minX,bh=maxY-minY;
+  S.zoom=Math.min(cw/bw,ch/bh)*.85;S.zoom=Math.max(.3,Math.min(1.5,S.zoom));
+  S.panX=cw/2-((minX+maxX)/2)*S.zoom;S.panY=ch/2-((minY+maxY)/2)*S.zoom;
+  applyTransform();
+}
+
+// ========== CHAT ==========
+function aiAvatar(){return '<span style="font-size:12px;font-weight:700;letter-spacing:.02em">AI</span>';}
+
+function addMsg(role,text){
+  const msgs=$('chatMsgs');
+  const d=document.createElement('div');
+  d.className='msg '+(role==='user'?'u':'ai');
+  const av=role==='user'?'<div class="msg-av">我</div>':`<div class="msg-av">${aiAvatar()}</div>`;
+  d.innerHTML=`${av}<div class="msg-b">${text}</div>`;
+  msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;
+  return d;
+}
+
+function showTyping(){
+  const msgs=$('chatMsgs');
+  const d=document.createElement('div');d.className='msg ai';d.id='typingMsg';
+  d.innerHTML=`<div class="msg-av">${aiAvatar()}</div><div class="typing"><span></span><span></span><span></span></div>`;
+  msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;
+}
+function hideTyping(){const t=$('typingMsg');if(t)t.remove();}
+function clearChat(){$('chatMsgs').innerHTML='';}
+
+// ========== NODE INTERACTIONS ==========
+function clickNode(id){
+  if(S.selecting)return;
+  if(window.event&&window.event.shiftKey){
+    if(S.selected.has(id))S.selected.delete(id);else S.selected.add(id);
+    updateSelUI();return;
+  }
+  if(S.selected.size===1&&S.selected.has(id)){S.selected.clear();}
+  else{S.selected.clear();S.selected.add(id);}
+  updateSelUI();
+  clearTimeout(S._clickTimer);
+  S._clickTimer=setTimeout(()=>{
+    if(S.demoDone&&S.mode==='main')showNodeInfo(id);
+  },250);
+}
+
+function dblClick(id){
+  clearTimeout(S._clickTimer);
+  enterSubChat(id);
+}
+
+function showNodeInfo(id){
+  const node=S.nodes.find(n=>n.id===id);if(!node)return;
+  if(S._lastClickId===id)return;
+  S._lastClickId=id;
+  const children=S.nodes.filter(n=>n.parent===id);
+  const depthLabel=['核心主题','主维度','方向','执行细节'][node.depth]||'节点';
+  let info=`<strong>${node.text}</strong><br><span style="color:var(--txm);font-size:12px">${depthLabel}`;
+  if(children.length)info+=` · ${children.length} 个子节点`;
+  info+='</span>';
+  addMsg('ai',info+`<br><span style="color:var(--txm);font-size:12px">双击可进入该节点的子对话，深入探索细节。</span>`);
+}
+
+function enterSubChat(id){
+  const node=S.nodes.find(n=>n.id===id);if(!node)return;
+  S.mode='sub';S.activeId=id;
+  $('backBtn').classList.add('vis');
+  $('chatTitle').textContent=node.text;
+  const badge=$('chatBadge');badge.textContent=node.depth===0?'核心主题':'分支节点';badge.className='chat-badge vis';
+  const ci=node.branch>=0?node.branch%4:0;
+  badge.style.background=COLORS[ci].ln;badge.style.color=COLORS[ci].tx;
+  $('chatIn').placeholder=`围绕「${node.text}」继续探索...`;
+  clearChat();
+  if(!S.subChats[id]){
+    S.subChats[id]=[];
+    addMsg('ai',`我们正在讨论「<strong>${node.text}</strong>」这个方向。你想深入了解哪个方面？或者有什么新的想法要补充？`);
+  }else{
+    S.subChats[id].forEach(m=>addMsg(m.role,m.text));
+  }
+  document.querySelectorAll('.node').forEach(el=>{
+    el.classList.remove('act','sci');
+    if(el.dataset.nid===id)el.classList.add('sci');
+  });
+  clearSel();
+}
+
+function goMain(){
+  S.mode='main';S.activeId=null;
+  $('backBtn').classList.remove('vis');
+  $('chatTitle').textContent='MindFlow AI';
+  $('chatBadge').className='chat-badge';
+  $('chatIn').placeholder='描述你想探索的主题...';
+  clearChat();
+  if(S.demoDone){
+    addMsg('ai','导图已生成完毕。你可以点击任意节点深入探索，或框选多个节点进行批量编辑。');
+  }
+  document.querySelectorAll('.node').forEach(el=>el.classList.remove('act','sci'));
+}
+
+// ========== SELECTION ==========
+function updateSelUI(){
+  document.querySelectorAll('.node').forEach(el=>{
+    el.classList.toggle('sel',S.selected.has(el.dataset.nid));
+  });
+  const bar=$('batchBar');
+  if(S.selected.size>1){
+    bar.classList.add('vis');
+    $('batchCnt').textContent=`已选 ${S.selected.size} 个节点`;
+  }else{bar.classList.remove('vis');}
+}
+function clearSel(){S.selected.clear();updateSelUI();}
+
+// ========== BATCH OPS ==========
+function batchOp(op){
+  const ids=[...S.selected];
+  const labels=ids.map(id=>{const n=S.nodes.find(q=>q.id===id);return n?n.text:id;});
+  const opNames={merge:'合并',split:'拆分',restructure:'重构',delete:'删除'};
+  if(op==='delete'){
+    ids.forEach(id=>{
+      S.nodes=S.nodes.filter(n=>n.id!==id);
+      S.conns=S.conns.filter(c=>c.f!==id&&c.t!==id);
+      const el=document.getElementById('n-'+id);if(el)el.remove();
+    });
+    S.conns.forEach(c=>renderConn(c,false));
+    addMsg('ai',`已删除 ${ids.length} 个节点：${labels.join('、')}。导图已自动更新。`);
+  }else{
+    addMsg('ai',`好的，我来把这 ${ids.length} 个节点（${labels.join('、')}）进行「${opNames[op]}」处理。正在重新组织结构...`);
+    setTimeout(()=>{
+      if(op==='merge'){
+        const merged=labels.join(' & ');
+        const newNode={id:'m'+(S.idC++),text:merged,depth:2,branch:S.nodes.find(n=>n.id===ids[0])?.branch||0,parent:'root',x:CX,y:CY};
+        ids.forEach(id=>{S.nodes=S.nodes.filter(n=>n.id!==id);S.conns=S.conns.filter(c=>c.f!==id&&c.t!==id);const el=document.getElementById('n-'+id);if(el)el.remove();});
+        S.nodes.push(newNode);S.conns.push({f:'root',t:newNode.id});
+        calcLayout(S.nodes);renderAll();fitView();
+        addMsg('ai',`已将它们合并为「${merged}」。你可以在这个基础上继续展开。`);
+      }else{
+        addMsg('ai','结构已重新调整，看看是否符合你的预期？');
+      }
+      clearSel();
+    },800);
+    return;
+  }
+  clearSel();
+}
+
+// ========== SEND MESSAGE ==========
+function sendMsg(){
+  const input=$('chatIn');
+  const text=input.value.trim();if(!text)return;
+  input.value='';
+  addMsg('user',text);
+  if(S.mode==='sub'&&S.activeId){
+    if(!S.subChats[S.activeId])S.subChats[S.activeId]=[];
+    S.subChats[S.activeId].push({role:'user',text});
+    showTyping();
+    setTimeout(()=>{
+      hideTyping();
+      const replies=[
+        `关于「${text}」，这是一个很好的方向。我认为可以从几个维度来展开：市场可行性、技术实现难度、以及用户接受度。你更关注哪个方面？`,
+        `这个想法很有意思。在「${$('chatTitle').textContent}」的语境下，我建议我们可以把它拆成更具体的执行步骤。你觉得呢？`,
+        `收到。我会把这个方向纳入「${$('chatTitle').textContent}」的规划中。需要我展开成一个子分支吗？`
+      ];
+      const reply=replies[Math.floor(Math.random()*replies.length)];
+      addMsg('ai',reply);
+      S.subChats[S.activeId].push({role:'ai',text:reply});
+    },1200);
+  }else{
+    if(!S.demoDone&&!S.running){
+      showTyping();
+      setTimeout(()=>{
+        hideTyping();
+        addMsg('ai','好的，让我帮你梳理一下这个主题。我们可以从几个核心维度来展开——你想先从哪个方向开始？或者我直接帮你生成一个完整的结构？');
+      },1000);
+    }
+  }
+}
+
+// ========== TOAST ==========
+function showToast(text){const t=$('toast');t.textContent=text;t.classList.add('vis');setTimeout(()=>t.classList.remove('vis'),2500);}
+
+// ========== HINT ==========
+function showHint(text){const h=$('hint');$('hintTxt').textContent=text;h.classList.add('vis');setTimeout(()=>h.classList.remove('vis'),4000);}
+
+// ========== DEMO FLOW ==========
+async function runDemo(){
+  if(S.running)return;
+  S.running=true;
+  $('demoBtn').classList.add('hide');
+  $('emptyHint').classList.add('hide');
+  const data=makeData();calcLayout(data.nodes);
+  S.nodes=data.nodes;S.conns=data.conns;
+
+  addMsg('ai','你好！我是 MindFlow AI。告诉我你想探索的主题，我会帮你梳理成清晰的思维导图。');
+  await wait(1200);
+  addMsg('user','帮我规划一个 AI 产品的营销方案');
+  await wait(800);
+  showTyping();await wait(1500);hideTyping();
+  addMsg('ai','好的，AI 产品营销方案——让我先从几个核心维度来搭建框架。');
+  await wait(600);growNode('root');await wait(800);
+
+  showTyping();await wait(1000);hideTyping();
+  addMsg('ai','首先，我们需要明确四个关键维度：目标市场、产品定位、营销策略和效果评估。');
+  for(const id of['b1','b2','b3','b4']){growNode(id);growConn('root',id);await wait(500);}
+
+  await wait(600);showTyping();await wait(1200);hideTyping();
+  addMsg('ai','接下来，让我们逐个展开每个维度的关键方向...');
+  for(const n of S.nodes.filter(n=>n.depth===2)){growNode(n.id);growConn(n.parent,n.id);await wait(250);}
+
+  await wait(600);showTyping();await wait(1000);hideTyping();
+  addMsg('ai','最后，补充一些具体的执行细节和落地方案...');
+  for(const n of S.nodes.filter(n=>n.depth===3)){growNode(n.id);growConn(n.parent,n.id);await wait(150);}
+
+  await wait(600);fitView();
+  addMsg('ai','导图已生成完毕！现在你可以：<br>• <strong>点击</strong>任意节点查看或深入探索<br>• <strong>双击</strong>节点进入子对话<br>• <strong>拖拽框选</strong>多个节点进行批量编辑');
+  S.demoDone=true;S.running=false;
+  await wait(2000);
+  showHint('试试点击任意节点，或拖拽画布框选多个节点');
+}
+
+function growNode(id){const n=S.nodes.find(q=>q.id===id);if(!n)return;renderNode(n);requestAnimationFrame(()=>{const el=document.getElementById('n-'+id);if(el)el.classList.add('vis');});}
+function growConn(f,t){const c=S.conns.find(q=>q.f===f&&q.t===t);if(!c)return;renderConn(c,true);}
+function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+
+// ========== MOUSE EVENTS ==========
+const ct=$('canvasCt');
+
+ct.addEventListener('mousedown',e=>{
+  if(e.target.closest('.node'))return;
+  if(e.button===1||(e.button===0&&e.altKey)){
+    e.preventDefault();S.panning=true;ct.classList.add('panning');return;
+  }
+  if(e.button===0){
+    S.selecting=true;S.selStart={x:e.clientX,y:e.clientY};
+    $('selRect').style.display='none';ct.classList.add('selecting');
+  }
+});
+
+ct.addEventListener('mousemove',e=>{
+  if(S.selecting){
+    const dx=e.clientX-S.selStart.x,dy=e.clientY-S.selStart.y;
+    if(Math.abs(dx)>5||Math.abs(dy)>5){
+      const sr=$('selRect');const ctRect=ct.getBoundingClientRect();
+      const x1=Math.min(S.selStart.x,e.clientX)-ctRect.left;
+      const y1=Math.min(S.selStart.y,e.clientY)-ctRect.top;
+      const x2=Math.max(S.selStart.x,e.clientX)-ctRect.left;
+      const y2=Math.max(S.selStart.y,e.clientY)-ctRect.top;
+      sr.style.left=x1+'px';sr.style.top=y1+'px';sr.style.width=(x2-x1)+'px';sr.style.height=(y2-y1)+'px';sr.style.display='block';
+      S.selected.clear();const ctR=ct.getBoundingClientRect();
+      S.nodes.forEach(n=>{
+        const sx=n.x*S.zoom+S.panX+ctR.left;
+        const sy=n.y*S.zoom+S.panY+ctR.top;
+        const bx1=Math.min(S.selStart.x,e.clientX),bx2=Math.max(S.selStart.x,e.clientX);
+        const by1=Math.min(S.selStart.y,e.clientY),by2=Math.max(S.selStart.y,e.clientY);
+        if(sx>=bx1&&sx<=bx2&&sy>=by1&&sy<=by2)S.selected.add(n.id);
+      });
+      updateSelUI();
+    }
+  }else if(S.panning){S.panX+=e.movementX;S.panY+=e.movementY;applyTransform();}
+});
+
+ct.addEventListener('mouseup',()=>{
+  if(S.selecting){S.selecting=false;ct.classList.remove('selecting');$('selRect').style.display='none';}
+  S.panning=false;ct.classList.remove('panning');
+});
+
+ct.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const d=e.deltaY>0?-0.08:0.08;const oldZoom=S.zoom;
+  S.zoom=Math.max(.3,Math.min(2,S.zoom+d));
+  const rect=ct.getBoundingClientRect();
+  const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+  S.panX=mx-(mx-S.panX)*(S.zoom/oldZoom);S.panY=my-(my-S.panY)*(S.zoom/oldZoom);
+  applyTransform();
+},{passive:false});
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){clearSel();if(S.mode==='sub')goMain();}
+  if(e.key==='0'&&(e.metaKey||e.ctrlKey)){e.preventDefault();fitView();}
+});
+
+// ========== INIT ==========
+function init(){
+  const ctRect=$('canvasCt').getBoundingClientRect();
+  S.panX=ctRect.width/2-CX;S.panY=ctRect.height/2-CY;
+  applyTransform();
+}
+init();
+</script>
+</body>
+</html>
